@@ -1,0 +1,160 @@
+% This file was created by matlab2tikz.
+%
+\definecolor{mycolor1}{rgb}{0.12000,0.47000,0.71000}%
+\definecolor{mycolor2}{rgb}{0.85000,0.33000,0.10000}%
+\definecolor{mycolor3}{rgb}{0.12941,0.12941,0.12941}%
+%
+\begin{tikzpicture}
+
+\begin{axis}[%
+width=0.262\figurewidth,
+height=\figureheight,
+at={(0\figurewidth,0\figureheight)},
+scale only axis,
+xmin=0,
+xmax=112.333333333333,
+xlabel style={font=\color{mycolor3}},
+xlabel={time to 1 m [min]},
+ymin=0,
+ymax=3,
+ylabel style={font=\color{mycolor3}},
+ylabel={$\Delta v$ [m/s]},
+axis background/.style={fill=white},
+title style={font=\bfseries\color{mycolor3}},
+title={S1 docking},
+axis x line*=bottom,
+axis y line*=left,
+xmajorgrids,
+ymajorgrids,
+legend style={legend cell align=left, align=left}
+]
+\addplot [color=mycolor1, line width=1.4pt, mark=*, mark options={solid, fill=mycolor1, mycolor1}]
+  table[row sep=crcr]{%
+4	2.81942229573257\\
+4	2.81012750013649\\
+4	2.7761936899605\\
+4	2.70966158172206\\
+4	2.4505609935916\\
+4.66666666666667	2.03660259747115\\
+6.66666666666667	1.3585031550708\\
+11.3333333333333	0.801817948619709\\
+19	0.475420001771619\\
+112.333333333333	0.129930662810183\\
+};
+\addlegendentry{Std.\ MPC ($R=\gamma R_0$)}
+
+\addplot [color=mycolor2, only marks, mark size=6.5pt, mark=star*, mark options={solid, fill=mycolor2, mycolor2}]
+  table[row sep=crcr]{%
+7.16666666666667	1.31399700914435\\
+};
+\addlegendentry{EMPC}
+
+\end{axis}
+
+\begin{axis}[%
+width=0.262\figurewidth,
+height=\figureheight,
+at={(0.345\figurewidth,0\figureheight)},
+scale only axis,
+xmin=0,
+xmax=6,
+xlabel style={font=\color{mycolor3}},
+xlabel={time to handover [h]},
+ymin=0,
+ymax=35,
+ylabel style={font=\color{mycolor3}},
+ylabel={$\Delta v$ [m/s]},
+axis background/.style={fill=white},
+title style={font=\bfseries\color{mycolor3}},
+title={S4 closing},
+axis x line*=bottom,
+axis y line*=left,
+xmajorgrids,
+ymajorgrids,
+legend style={legend cell align=left, align=left}
+]
+\addplot [color=mycolor1, line width=1.4pt, mark=*, mark options={solid, fill=mycolor1, mycolor1}]
+  table[row sep=crcr]{%
+0.7	31.7455136051275\\
+0.7	31.7455035000854\\
+0.7	31.7454026996863\\
+0.7	31.7444131631632\\
+0.7	31.719594237444\\
+0.7	31.3618393185247\\
+0.7	30.3376850601061\\
+0.733333333333333	28.320472294893\\
+0.833333333333333	25.3662831353593\\
+1.16666666666667	18.3581922508675\\
+1	6.60982611107895\\
+2.76666666666667	2.91179816750907\\
+5.26666666666667	1.53386086290617\\
+};
+\addlegendentry{Std.\ MPC}
+
+\addplot [color=mycolor2, only marks, mark size=6.5pt, mark=star*, mark options={solid, fill=mycolor2, mycolor2}]
+  table[row sep=crcr]{%
+2.03333333333333	3.28875091926519\\
+};
+\addlegendentry{EMPC (ball)}
+
+\addplot [color=mycolor2, line width=1.4pt, only marks, mark size=3.2pt, mark=square*, mark options={solid, fill=white, mycolor2}]
+  table[row sep=crcr]{%
+1.23333333333333	5.98004843719873\\
+};
+\addlegendentry{EMPC (term.\ cost)}
+
+\end{axis}
+
+\begin{axis}[%
+width=0.262\figurewidth,
+height=\figureheight,
+at={(0.689\figurewidth,0\figureheight)},
+scale only axis,
+xmin=0,
+xmax=3,
+xlabel style={font=\color{mycolor3}},
+xlabel={capture time [orbits]},
+ymode=log,
+ymin=0.0707783730035586,
+ymax=12.2168793319056,
+yminorticks=true,
+ylabel style={font=\color{mycolor3}},
+ylabel={$\Delta v$ [m/s]},
+axis background/.style={fill=white},
+title style={font=\bfseries\color{mycolor3}},
+title={S2 fly-around},
+axis x line*=bottom,
+axis y line*=left,
+xmajorgrids,
+ymajorgrids,
+yminorgrids,
+legend style={legend cell align=left, align=left}
+]
+\addplot [color=mycolor1, line width=1.4pt, mark=*, mark options={solid, fill=mycolor1, mycolor1}]
+  table[row sep=crcr]{%
+0.0869565217391304	12.2168793319056\\
+0.0869565217391304	12.184049440901\\
+0.0869565217391304	11.8804209312479\\
+0.0869565217391304	10.1524413412926\\
+0.0869565217391304	7.51834979143997\\
+0.0869565217391304	6.28174453940702\\
+0.0652173913043478	5.08377756689558\\
+0.0978260869565217	4.28288752055105\\
+0.141304347826087	3.03467648387687\\
+0.119565217391304	1.94378545787518\\
+0.206521739130435	1.23726016546319\\
+0.391304347826087	0.73433232609097\\
+0.652173913043478	0.33849044903387\\
+1.70652173913043	0.151743752989751\\
+2.97826086956522	0.0814158185534935\\
+};
+\addlegendentry{Track.\ MPC}
+
+\addplot [color=mycolor2, only marks, mark size=6.5pt, mark=star*, mark options={solid, fill=mycolor2, mycolor2}]
+  table[row sep=crcr]{%
+2.15217391304348	0.0707783730035586\\
+};
+\addlegendentry{EMPC (per.\ term.\ eq.)}
+
+\end{axis}
+\end{tikzpicture}%
