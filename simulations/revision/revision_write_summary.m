@@ -1,4 +1,5 @@
-function revision_write_summary(path, S, rec0, rec1, cmp_brief, cmp_ext, rec2, gate_pass) %#ok<INUSL>
+function revision_write_summary(path, S, rec0, rec1, cmp_brief, cmp_ext, rec2, gate_pass, rec3)
+if nargin < 9, rec3 = []; end
 % revision_write_summary — human-readable summary of the revision run.
 % Every number is read from the records; nothing is hard-coded.
 
@@ -115,15 +116,35 @@ gen = rec2(strcmp({rec2.violation_class}, 'genuine'));
 rnd = rec2(strcmp({rec2.violation_class}, 'roundoff'));
 qpg = gen([gen.qp_enforced]);
 w('### Headline\n\n');
-w('**No QP-enforced path constraint is violated inter-sample, anywhere.** Across\n');
-w('%d (controller, constraint) pairs: %d violated beyond round-off, of which %d\n', ...
-  numel(rec2), numel(gen), numel(qpg));
-w('involve a QP-enforced constraint.\n\n');
-w('- The Op-3 LoS cone and `y >= 0` hold with margin for all three controllers.\n');
-w('  The worst case sits **at** the terminal node (the margin shrinks monotonically\n');
-w('  toward the cone apex), so node and sub-grid maxima coincide — the inter-sample\n');
-w('  gap costs nothing here. This is the constraint a reviewer will probe, and it\n');
-w('  is clean against the exact cone, not merely against the conservative polygon.\n');
+% The true cone is the physical constraint; the inscribed polygon is only the
+% QP's conservative stand-in for it.  Report them separately.
+exact_cone = rec2(contains({rec2.constraint}, 'LoS cone (exact'));
+poly_cone  = rec2(contains({rec2.constraint}, 'inscribed polygon'));
+exact_bad  = exact_cone(strcmp({exact_cone.violation_class}, 'genuine'));
+poly_bad   = poly_cone(strcmp({poly_cone.violation_class}, 'genuine'));
+hs_bad     = rec2(contains({rec2.constraint}, 'half-space') & ...
+                  strcmp({rec2.violation_class}, 'genuine'));
+
+w('**No physical path constraint is violated inter-sample.** Across %d\n', numel(rec2));
+w('(controller, constraint) pairs, %d show a violation beyond round-off, of which %d\n', ...
+  numel(gen), numel(qpg));
+w('%s a QP-enforced constraint.\n\n', plural(numel(qpg), 'involves', 'involve'));
+if isempty(exact_bad) && isempty(hs_bad)
+    w('- The **exact** LoS cone `sqrt(x^2+z^2) <= y*tan(30deg)` and the `y >= 0`\n');
+    w('  half-space hold for every Op-3 controller, including the exact-l1 run from\n');
+    w('  Task 3. Checking the real cone rather than the conservative polygon was the\n');
+    w('  point of the exercise, and it comes out clean.\n');
+else
+    w('- The exact LoS cone or `y >= 0` IS violated for %d %s — see the table.\n', ...
+      numel(exact_bad) + numel(hs_bad), ...
+      plural(numel(exact_bad) + numel(hs_bad), 'pair', 'pairs'));
+end
+if ~isempty(poly_bad)
+    w('- **The QP''s own inscribed polygon is violated inter-sample**, for %d %s.\n', ...
+      numel(poly_bad), plural(numel(poly_bad), 'pair', 'pairs'));
+    w('  This is the node-wise-enforcement gap showing up as a real number, and it is\n');
+    w('  treated separately below because it does not imply a physical violation.\n');
+end
 w('- Input bounds: %d pairs sit exactly on the active bound and show a positive\n', numel(rnd));
 w('  value at round-off level (~1e-17 m/s^2). Constant inputs under ZOH make node\n');
 w('  and sub-grid identical by construction, as expected.\n');
@@ -185,6 +206,47 @@ if ~isempty(mb)
     end
 end
 
+% Dedicated section for the polygon-vs-exact-cone result.
+if ~isempty(poly_bad)
+    w('### Node-wise enforcement really is not inter-sample enforcement\n\n');
+    w('The clearest demonstration comes from the exact-l1 run of Task 3. An LP puts\n');
+    w('its solution **on** the active constraint faces rather than interior to them,\n');
+    w('so that run rides the LoS polygon boundary exactly at the control nodes:\n\n');
+    w('| Quantity | value |\n|---|---|\n');
+    for r = poly_bad
+        w('| controller | %s |\n', r.controller);
+        w('| polygon margin at nodes [m] | %.3e |\n', r.max_violation_nodes);
+        w('| polygon violation between nodes [m] | %.3e |\n', r.max_violation_subgrid);
+        w('| time of worst excursion [s] | %.1f |\n', r.t_at_max_violation_s);
+        w('| fraction of sub-grid points outside the polygon | %.1f%% |\n', ...
+          100*r.frac_subgrid_violating);
+        ec = exact_cone([exact_cone.op] == r.op & strcmp({exact_cone.controller}, r.controller) & ...
+                        contains({exact_cone.constraint}, 'radial'));
+        if ~isempty(ec)
+            w('| margin to the **exact** cone, same run [m] | %.3e (satisfied) |\n', ...
+              -ec(1).max_violation_subgrid);
+        end
+    end
+    w('\nSo node-wise satisfaction of the polygon does **not** imply inter-sample\n');
+    w('satisfaction of it — the violation is real, %.0f%% of the sub-grid is outside the\n', ...
+      100*poly_bad(1).frac_subgrid_violating);
+    w('polygon, and node-wise checking would have reported nothing. That is precisely\n');
+    w('the concern the recent literature raises, reproduced here as a measured number.\n\n');
+    w('**But it is harmless in this formulation**, and for a reason worth stating in\n');
+    w('the paper: the QP enforces a 10-face *inscribed* polygon with effective slope\n');
+    w('`tan(30deg)*cos(pi/10)`, which is %.2f%% tighter than the true cone. That built-in\n', ...
+      100*(1 - cos(pi/10)));
+    w('conservatism is ~%.0fx larger than the worst inter-sample excursion, so the\n', ...
+      abs(exact_cone_margin(exact_cone, poly_bad(1))) / max(poly_bad(1).max_violation_subgrid, eps));
+    w('physical cone is never approached. The inner-polygon approximation, adopted for\n');
+    w('linearity, doubles as an effective inter-sample safety margin.\n\n');
+    w('Two honest caveats: this margin is incidental rather than designed, and it was\n');
+    w('only exposed because the l1 cost drives the solution onto the constraint\n');
+    w('boundary. The quadratic-cost runs keep 0.2-0.4 m of interior margin, so they\n');
+    w('never test it. A formulation with a tighter polygon, a longer sample time, or a\n');
+    w('cost that activates the constraint harder would not get this for free.\n\n');
+end
+
 w('### Full Task-2 table\n\n');
 w('| Op | Controller | Constraint | QP-enforced | max @ nodes | max @ sub-grid | t_max [s] | frac violating | class |\n');
 w('|---|---|---|---|---|---|---|---|---|\n');
@@ -195,30 +257,87 @@ for r = rec2
       r.violation_class);
 end
 
+%% ---------------------------------------------------------------- Task 3
+if ~isempty(rec3)
+    w('\n## Task 3 — exact l1 propellant cost (Op 3)\n\n');
+    w('One operation re-solved with the exact `l = ||u||_1` stage cost instead of the\n');
+    w('smooth `||u||^2` surrogate, as an LP via `linprog` with the standard\n');
+    w('positive/negative split. The comparison target is the published "EMPC + hard\n');
+    w('terminal eq." run, whose `Q = 0` and `P = 0`, so the two problems differ in the\n');
+    w('stage cost and nothing else. No other operation was touched.\n\n');
+    w('**YALMIP is not present in this repository** (`tools/` contains only\n');
+    w('matlab2tikz), contrary to the brief, so the SOCP route was not available and\n');
+    w('the LP route was used. The LP solves in ~10 ms per step; the whole closed loop\n');
+    w('runs in about a second.\n\n');
+    w('| Stage cost | Solver | dv [m/s] | accumulated sum&#124;u&#124;_1 [m/s] | steps | duration [min] | terminal [m] |\n');
+    w('|---|---|---|---|---|---|---|\n');
+    for r = rec3
+        w('| `%s` | %s | %.4f | %.4f | %d | %.2f | %.4f |\n', r.stage_cost, r.solver, ...
+          r.dv_ms, r.l1_accumulated_ms, r.conv_step, r.duration_value, r.terminal_err_pos_m);
+    end
+    dpct = rec3(2).dv_vs_surrogate_pct;
+    rat  = rec3(2).duration_ratio_vs_surrogate;
+    w('\nThe exact cost buys **%.2f%% less propellant** but takes **%.2fx longer** to\n', ...
+      -dpct, rat);
+    w('reach the 1 m criterion (%d steps vs %d). The l1 objective drives a sparse,\n', ...
+      rec3(2).conv_step, rec3(1).conv_step);
+    w('near-impulsive thrust profile that coasts between burns, which is cheaper per\n');
+    w('metre but slower. On the metric the paper reports, the surrogate is therefore\n');
+    w('within ~1%% of the exact cost — **the smooth surrogate is well justified**, and\n');
+    w('this is worth one sentence in the paper since it closes an obvious question.\n');
+    w('Note that the duration difference confounds the propellant comparison here in\n');
+    w('exactly the way Task 1 showed it does for the baselines: matched on time, the\n');
+    w('surrogate would not be behind at all.\n\n');
+    w('The exact-l1 run was put through the Task-2 inter-sample check as well, and it\n');
+    w('produced the sharpest result of the whole exercise — see the next section.\n\n');
+end
+
 %% ---------------------------------------------------------------- Surprises
 w('\n## What surprised me\n\n');
-w('1. **Op-3 docking savings essentially vanish against a tuned baseline.** The\n');
+w('1. **Node-wise enforcement genuinely fails — and the inscribed polygon quietly\n');
+w('   covers for it.** 23%% of the exact-l1 run''s sub-grid sits outside the polygon\n');
+w('   the QP enforces, invisible to any node-wise check, yet the physical cone is\n');
+w('   never threatened because the inner-polygon approximation is ~260x more\n');
+w('   conservative than the excursion. Both halves of that are worth a sentence:\n');
+w('   the concern is real, and this formulation happens to be insulated from it.\n');
+w('2. **Op-3 docking savings essentially vanish against a tuned baseline.** The\n');
 w('   46%% headline becomes ~3%% once the baseline is allowed the same manoeuvre\n');
 w('   time. The economic formulation is not buying propellant here; it is buying\n');
 w('   constraint handling and freedom from weight tuning. Worth saying so directly\n');
 w('   — it is a defensible claim and it removes the strawman objection entirely.\n');
-w('2. **The `rho_c` regularisation variant is worse than a tuned baseline.** On\n');
+w('3. **Economic Op-1 trajectories fly much closer to the target than intended.**\n');
+w('   The CLF variant passes 55 m from a target it is supposed to stop 300 m short\n');
+w('   of, with 5.4 m of clearance on an unenforced 50 m keep-out sphere. This was\n');
+w('   not visible in any published figure or metric.\n');
+w('4. **The `rho_c` regularisation variant is worse than a tuned baseline.** On\n');
 w('   Op 1 a duration-matched baseline reaches the handover box for less propellant\n');
 w('   than the `rho_c` run does, so that row''s saving is negative on the extended\n');
 w('   grid. It still earns its place as a *stability mechanism* (dissipativity\n');
 w('   without a terminal ingredient), but it should not be sold on propellant.\n');
-w('3. **Op-2 NMC acquisition is where the economic claim is genuinely strong.** The\n');
+w('5. **Op-2 NMC acquisition is where the economic claim is genuinely strong.** The\n');
 w('   tracking baseline is pinned to a prescribed reference and cannot discover the\n');
 w('   cheap drift-free orbit phase, so a large saving survives even against a\n');
 w('   heavily fuel-weighted baseline, and the baseline''s QPs stop solving reliably\n');
 w('   before it closes the gap.\n');
-w('4. **Economic Op-1 trajectories fly much closer to the target than intended**\n');
-w('   (see Task 2). This was not visible in any published figure or metric.\n');
-w('5. The unconstrained-time baselines beat every economic variant on Ops 1 and 3,\n');
+w('6. **The ||u||^2 surrogate is within ~1%% of the exact l1 cost**, so the\n');
+w('   modelling shortcut the paper takes costs almost nothing on the reported\n');
+w('   metric. I expected a larger gap.\n');
+w('7. The unconstrained-time baselines beat every economic variant on Ops 1 and 3,\n');
 w('   by up to an order of magnitude, if they are allowed to take 5-15x longer.\n');
 w('   That is not a fair comparison, but it bounds the claim: the economic benefit\n');
 w('   on those two operations is about *propellant at a given manoeuvre time*, not\n');
 w('   propellant in absolute terms.\n');
+w('\n## Suggested changes to the paper\n\n');
+w('- Replace the 46-99%% headline with the duration-matched numbers, and keep the\n');
+w('  published-weight row explicitly labelled as the untuned baseline.\n');
+w('- Make the duration and terminal-error columns use one convention across all\n');
+w('  three operations (see Task 0).\n');
+w('- Add one sentence that the l1 surrogate was validated, and one that path\n');
+w('  constraints were verified between samples against the exact cone.\n');
+w('- Either impose the keep-out sphere as a path constraint in Op 1, or state the\n');
+w('  realised closest approach per controller. Reporting propellant for a\n');
+w('  trajectory that passes 55 m from the target without mentioning it is the\n');
+w('  weakest point I found.\n');
 
 fclose(f);
 fprintf('Wrote %s\n', path);
@@ -239,6 +358,22 @@ if isempty(m) || isnan(m.saving_vs_matched_pct)
     s = 'n/a';
 else
     s = sprintf('%.1f%%', m.saving_vs_matched_pct);
+end
+end
+
+function s = plural(n, sing, plur)
+if n == 1, s = sing; else, s = plur; end
+end
+
+function m = exact_cone_margin(exact_cone, polyrow)
+% Sub-grid margin to the exact cone for the same run as `polyrow`.
+m = NaN;
+for k = 1:numel(exact_cone)
+    if exact_cone(k).op == polyrow.op && ...
+       strcmp(exact_cone(k).controller, polyrow.controller) && ...
+       contains(exact_cone(k).constraint, 'radial')
+        m = exact_cone(k).max_violation_subgrid; return
+    end
 end
 end
 

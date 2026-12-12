@@ -3,6 +3,7 @@
 %   Task 0  reproduce the published table (gate)
 %   Task 1  fuel-weighted baseline sweep + duration-matched comparison
 %   Task 2  inter-sample path-constraint check
+%   Task 3  exact l1 propellant cost on Op 3
 %
 % Outputs
 %   results/revision_results.json   machine-readable, one record per run
@@ -43,6 +44,11 @@ end
 % much as that of the published controllers.
 runs = revision_append_matched(S, runs, cmp_ext);
 
+%% ---------------------------------------------------------------- Task 3
+% Ordered before Task 2 so the exact-l1 run is also constraint-checked.
+[rec3, run_l1] = revision_task3(S);
+runs(end+1) = run_l1;
+
 %% ---------------------------------------------------------------- Task 2
 rec2 = revision_task2(S, runs, 200);
 
@@ -77,6 +83,7 @@ out.task1_baseline_sweep    = rec1;
 out.task1_comparison_brief_grid    = cmp_brief;
 out.task1_comparison_extended_grid = cmp_ext;
 out.task2_intersample       = rec2;
+out.task3_exact_l1          = rec3;
 
 json_path = fullfile(res_dir, 'revision_results.json');
 fid = fopen(json_path, 'w');
@@ -87,8 +94,9 @@ fprintf('Wrote %s\n', json_path);
 save(fullfile(res_dir, 'revision_task0_runs.mat'), 'rec0', 'runs', '-v7.3');
 save(fullfile(res_dir, 'revision_task1.mat'), 'rec1', 'cmp_brief', 'cmp_ext', '-v7.3');
 save(fullfile(res_dir, 'revision_task2.mat'), 'rec2', '-v7.3');
+save(fullfile(res_dir, 'revision_task3.mat'), 'rec3', '-v7.3');
 
 revision_write_summary(fullfile(res_dir, 'SUMMARY.md'), S, rec0, rec1, ...
-                       cmp_brief, cmp_ext, rec2, gate_pass);
+                       cmp_brief, cmp_ext, rec2, gate_pass, rec3);
 
 fprintf('\nrun_revision complete in %.1f min\n', toc(t_start)/60);
