@@ -45,6 +45,7 @@ simulations/
     sim_scenario4_closing.m
     sim_adrios_combinations.m
     sim_adrios_full_mission.m
+    sim_baseline_tuning.m      % baseline fairness: fuel-weighted std-MPC sweep vs eMPC
   model_validity/  % "where the CW model breaks" envelope study
     sim_model_validity_sweep.m       % Layer 1a: eccentricity × separation (open-loop)
     sim_perturbation_sweep.m         % Layer 1b: altitude × BC-ratio, J2+drag
@@ -112,6 +113,18 @@ tools/          % matlab2tikz for LaTeX figure generation
 All MPC variants solve a finite-horizon QP via `quadprog` with constraint matrices built by `constraints.m`. The regulation variant penalizes deviation from the origin; the tracking variant penalizes deviation from a pre-computed reference trajectory. Constraints (thrust limits, state bounds, terminal ball/equality) are enforced as inequality/equality constraints in the QP.
 
 eMPC uses a fuel-minimizing stage cost `ℓ(u) = u'R_eco u` (no state tracking term) with a terminal cost `P` from a DARE with stabilizing weights (Amrit, Rawlings & Angeli 2011). The NMC fly-around (Scenario 2) selects the orbit with a **periodic terminal equality** `x(N) = Π*(k mod P)` rather than a tracking cost. Two eMPC scenarios: regulation to origin (`sim_empc_regulation.m`) and NMC acquisition/maintenance (`sim_empc_nmc.m`).
+
+### Baseline Fairness Study
+
+`simulations/adrios/sim_baseline_tuning.m` answers the standing objection that the eMPC Δv savings
+only beat an *untuned* standard MPC. It sweeps the baseline control weight `R = γ·R_0` over 14-16
+decades per operation (the eMPC runs keep their certified weights and `P_clf`, so Amrit et al.
+Assumption 6 still holds) and reports three framings: (a) cheapest requirement-meeting baseline,
+(b) **matched performance** — cheapest baseline no slower than the eMPC, (c) how much longer a
+fuel-tuned baseline needs to reach the eMPC Δv. Headline: the savings against a *fuel-tuned*
+baseline are 3% (docking), 9-50% (closing), 53% (NMC fly-around) — docking's 46% is almost
+entirely a settling-time trade, while the fly-around saving is structural (no `γ` makes the
+tracking MPC as cheap as the eMPC while still holding Π*).
 
 ### Model-Validity Envelope Study
 
