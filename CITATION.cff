@@ -10,7 +10,7 @@ authors:
   - family-names: Nguyen
     given-names: Tam W.
 license: BSD-3-Clause
-repository-code: https://github.com/maiergamer9/spacecraft-rendezvous-empc
+repository-code: https://github.com/maiergamer9/empc-rpo-thesis
 abstract: "Research software for spacecraft rendezvous and docking using Economic Model Predictive Control (EMPC)."
 keywords:
   - model predictive control
